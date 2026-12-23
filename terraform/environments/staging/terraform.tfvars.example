@@ -1,0 +1,18 @@
+aws_region      = "us-east-1"
+cluster_name    = "platform-staging"
+cluster_version = "1.32"
+vpc_cidr        = "10.40.0.0/16"
+az_count        = 3
+
+# One NAT gateway. Fine for staging; do not copy this into prod.
+single_nat_gateway = true
+
+# Replace with the office VPN and CI egress CIDRs before the first apply.
+public_access_cidrs = ["0.0.0.0/0"]
+
+system_node_instance_types = ["m6i.large"]
+system_node_desired        = 2
+
+rds_instance_class    = "db.t4g.medium"
+rds_allocated_storage = 50
+rds_multi_az          = true

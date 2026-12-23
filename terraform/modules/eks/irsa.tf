@@ -160,7 +160,7 @@ data "aws_iam_policy_document" "external_secrets" {
       "secretsmanager:DescribeSecret",
       "secretsmanager:ListSecretVersionIds",
     ]
-    resources = length(var.rds_secret_arns) > 0 ? var.rds_secret_arns : ["arn:${data.aws_partition.current.partition}:secretsmanager:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:secret:${var.cluster_name}/*"]
+    resources = length(var.rds_secret_arns) > 0 ? var.rds_secret_arns : ["arn:${data.aws_partition.current.partition}:secretsmanager:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:secret:${var.cluster_name}/*"]
   }
 
   dynamic "statement" {

@@ -14,7 +14,6 @@ override.tf.json
 terraform.rc
 *.tfplan
 tfplan
-.terraform.lock.hcl
 
 # Helm
 charts/**/charts/

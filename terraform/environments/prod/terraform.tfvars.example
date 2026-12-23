@@ -1,0 +1,20 @@
+aws_region      = "us-east-1"
+cluster_name    = "platform-prod"
+cluster_version = "1.32"
+vpc_cidr        = "10.50.0.0/16"
+az_count        = 3
+
+single_nat_gateway = false
+
+# Required. Example values are documentation ranges, not real office networks.
+public_access_cidrs = [
+  "203.0.113.0/24", # office VPN
+  "198.51.100.10/32", # break-glass bastion
+]
+
+system_node_instance_types = ["m6i.xlarge"]
+system_node_desired        = 3
+
+rds_instance_class    = "db.r6g.large"
+rds_allocated_storage = 100
+rds_multi_az          = true
