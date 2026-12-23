@@ -1,0 +1,8 @@
+{{ include "service-template.fullname" . }} is installed.
+
+Service: {{ include "service-template.fullname" . }}.{{ .Release.Namespace }}.svc:{{ .Values.service.port }}
+
+Confirm probes:
+  kubectl -n {{ .Release.Namespace }} get pods -l app.kubernetes.io/instance={{ .Release.Name }}
+
+If pods stay Pending, check whether the spot taint is tolerated and whether Karpenter NodePool limits have been hit.

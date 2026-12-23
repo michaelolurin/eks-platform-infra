@@ -1,0 +1,97 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: platform-alerts
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: platform.workloads
+      rules:
+        - alert: HighPodRestartRate
+          expr: |
+            sum by (namespace, pod) (
+              increase(kube_pod_container_status_restarts_total{job="kube-state-metrics"}[15m])
+            ) > 5
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Pod {{ $labels.namespace }}/{{ $labels.pod }} restarted more than five times in 15m"
+            description: "Check previous container logs and probe failures before restarting the Deployment. A crash loop on a system addon is a page; on a single app replica it is usually a bad rollout."
+
+        - alert: DeploymentReplicasUnavailable
+          expr: |
+            kube_deployment_status_replicas_unavailable > 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Deployment {{ $labels.namespace }}/{{ $labels.deployment }} has unavailable replicas"
+            description: "Unavailable for 15 minutes. Look at pending pods, image pull errors, and PVC binding."
+
+    - name: platform.nodes
+      rules:
+        - alert: NodeMemoryPressure
+          expr: |
+            kube_node_status_condition{condition="MemoryPressure",status="true"} == 1
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Node {{ $labels.node }} is under memory pressure"
+            description: "Kubelet has marked the node MemoryPressure. Evictions will follow. Check Karpenter NodePool limits and the top memory consumers on that node."
+
+        - alert: NodeDiskPressure
+          expr: |
+            kube_node_status_condition{condition="DiskPressure",status="true"} == 1
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Node {{ $labels.node }} is under disk pressure"
+            description: "Usually image layers or emptyDir growth. Confirm the node root volume size in the EC2NodeClass (80Gi gp3)."
+
+        - alert: NodeNotReady
+          expr: |
+            kube_node_status_condition{condition="Ready",status="true"} == 0
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Node {{ $labels.node }} has been NotReady for 10m"
+            description: "If this is a Karpenter node, check the interruption queue and EC2 status checks. System node group NotReady is a control-plane or CNI problem."
+
+    - name: platform.rds
+      rules:
+        # Requires postgres_exporter scraped as job=postgres. Connection
+        # saturation on RDS shows up here before the application starts
+        # timing out on pool checkout.
+        - alert: RDSConnectionSaturation
+          expr: |
+            (
+              sum by (server) (pg_stat_activity_count)
+              /
+              max by (server) (pg_settings_max_connections)
+            ) > 0.80
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Postgres {{ $labels.server }} is above 80 percent of max_connections"
+            description: "db.t4g.medium defaults are a few hundred connections; db.r6g.large is higher. Check idle-in-transaction sessions and whether a deploy leaked pools. Do not raise max_connections without checking freeable memory."
+
+        - alert: RDSConnectionSaturationCritical
+          expr: |
+            (
+              sum by (server) (pg_stat_activity_count)
+              /
+              max by (server) (pg_settings_max_connections)
+            ) > 0.90
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Postgres {{ $labels.server }} is above 90 percent of max_connections"
+            description: "New connections will start failing. Shed load or kill idle sessions. Failover will not fix a connection leak."

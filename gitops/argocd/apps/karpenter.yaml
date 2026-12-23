@@ -1,0 +1,47 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: karpenter
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: default
+  sources:
+    - repoURL: public.ecr.aws/karpenter
+      chart: karpenter
+      targetRevision: 1.2.1
+      helm:
+        releaseName: karpenter
+        values: |
+          replicas: 2
+          serviceAccount:
+            annotations:
+              eks.amazonaws.com/role-arn: arn:aws:iam::ACCOUNT_ID:role/CLUSTER_NAME-karpenter
+          settings:
+            clusterName: CLUSTER_NAME
+            interruptionQueue: CLUSTER_NAME-karpenter-interruption
+          controller:
+            resources:
+              requests:
+                cpu: 200m
+                memory: 256Mi
+              limits:
+                memory: 1Gi
+          tolerations:
+            - key: CriticalAddonsOnly
+              operator: Exists
+          nodeSelector:
+            role: system
+    - repoURL: https://github.com/michaelolurin/eks-platform-infra.git
+      targetRevision: main
+      path: gitops/platform/karpenter
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
