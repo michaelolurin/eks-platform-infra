@@ -1,0 +1,58 @@
+name: terraform-ci
+
+on:
+  pull_request:
+    paths:
+      - "terraform/**"
+      - ".github/workflows/terraform-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "terraform/**"
+      - ".github/workflows/terraform-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  fmt-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.10.5"
+          terraform_wrapper: false
+
+      - name: terraform fmt
+        run: terraform fmt -check -recursive terraform
+
+      - name: terraform validate
+        run: |
+          set -euo pipefail
+          for env in staging prod; do
+            dir="terraform/environments/${env}"
+            terraform -chdir="${dir}" init -backend=false -input=false
+            # prod requires public_access_cidrs; the example file is enough
+            # for a syntax check and never talks to AWS.
+            if [[ "${env}" == "prod" ]]; then
+              cp "${dir}/terraform.tfvars.example" "${dir}/terraform.tfvars"
+            fi
+            terraform -chdir="${dir}" validate
+          done
+
+  trivy-iac:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Trivy IaC scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: config
+          scan-ref: terraform
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          hide-progress: true
+          format: table
