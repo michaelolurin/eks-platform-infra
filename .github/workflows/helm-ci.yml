@@ -1,0 +1,52 @@
+name: helm-ci
+
+on:
+  pull_request:
+    paths:
+      - "gitops/**"
+      - ".github/workflows/helm-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "gitops/**"
+      - ".github/workflows/helm-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/setup-helm@v4
+        with:
+          version: "v3.16.4"
+
+      - name: helm lint
+        run: helm lint gitops/charts/service-template
+
+      - name: helm template
+        run: helm template ci gitops/charts/service-template --namespace ci > /tmp/rendered.yaml
+
+      - name: install kubeconform
+        run: |
+          curl -fsSL -o /tmp/kubeconform.tgz \
+            https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz
+          tar -xzf /tmp/kubeconform.tgz -C /tmp kubeconform
+          sudo mv /tmp/kubeconform /usr/local/bin/kubeconform
+
+      - name: kubeconform rendered chart
+        run: kubeconform -strict -summary /tmp/rendered.yaml
+
+      - name: kubeconform platform manifests
+        run: |
+          # CRDs (Argo CD, Karpenter, External Secrets, PrometheusRule) are
+          # skipped when the schema is not in the default catalog.
+          kubeconform -strict -ignore-missing-schemas -summary \
+            gitops/argocd/app-of-apps/root.yaml \
+            gitops/argocd/apps/*.yaml \
+            gitops/platform/karpenter/*.yaml \
+            gitops/platform/external-secrets/*.yaml \
+            gitops/platform/observability/alerts.yaml
