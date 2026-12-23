@@ -32,7 +32,6 @@ variable "single_nat_gateway" {
 variable "public_access_cidrs" {
   description = "API server allow list. Staging is often opened to the office VPN plus CI runners."
   type        = list(string)
-  default     = ["0.0.0.0/0"]
 }
 
 variable "system_node_instance_types" {

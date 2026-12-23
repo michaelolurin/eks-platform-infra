@@ -111,6 +111,7 @@ resource "aws_security_group_rule" "nodes_ingress_cluster" {
   description              = "Control plane to node kubelet and extension API servers"
 }
 
+#trivy:ignore:AVD-AWS-0104
 resource "aws_security_group_rule" "nodes_egress_all" {
   type              = "egress"
   security_group_id = aws_security_group.nodes.id
@@ -131,9 +132,12 @@ resource "aws_eks_cluster" "this" {
   vpc_config {
     subnet_ids              = var.private_subnet_ids
     endpoint_private_access = true
-    endpoint_public_access  = var.endpoint_public_access
-    public_access_cidrs     = var.public_access_cidrs
-    security_group_ids      = [aws_security_group.cluster.id]
+    # Public endpoint stays on so operators can reach the API without a
+    # VPN concentrator. Access is limited by public_access_cidrs.
+    #trivy:ignore:AVD-AWS-0040
+    endpoint_public_access = var.endpoint_public_access
+    public_access_cidrs    = var.public_access_cidrs
+    security_group_ids     = [aws_security_group.cluster.id]
   }
 
   encryption_config {

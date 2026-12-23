@@ -25,9 +25,8 @@ variable "endpoint_public_access" {
 }
 
 variable "public_access_cidrs" {
-  description = "CIDRs allowed to reach the public API endpoint. Tighten this in prod."
+  description = "CIDRs allowed to reach the public API endpoint. Do not use 0.0.0.0/0."
   type        = list(string)
-  default     = ["0.0.0.0/0"]
 }
 
 variable "system_node_instance_types" {

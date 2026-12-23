@@ -34,11 +34,9 @@ jobs:
           for env in staging prod; do
             dir="terraform/environments/${env}"
             terraform -chdir="${dir}" init -backend=false -input=false
-            # prod requires public_access_cidrs; the example file is enough
-            # for a syntax check and never talks to AWS.
-            if [[ "${env}" == "prod" ]]; then
-              cp "${dir}/terraform.tfvars.example" "${dir}/terraform.tfvars"
-            fi
+            # Both stacks require public_access_cidrs. The example file is
+            # enough for a syntax check and never talks to AWS.
+            cp "${dir}/terraform.tfvars.example" "${dir}/terraform.tfvars"
             terraform -chdir="${dir}" validate
           done
 
@@ -54,5 +52,4 @@ jobs:
           scan-ref: terraform
           severity: HIGH,CRITICAL
           exit-code: "1"
-          hide-progress: true
           format: table
